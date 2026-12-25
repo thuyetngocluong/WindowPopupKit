@@ -1,32 +1,18 @@
 import SwiftUI
 import UIKit
 
-// MARK: - WPPopup
-
 public final class WPPopup: @unchecked Sendable {
 
     public static let shared = WPPopup()
 
     private var activeWindows: [WPPassthroughWindow] = []
 
-    // MARK: - Multiple windows
-
-    /// Starts remembering which window the user was last in.
-    ///
-    /// A popup shown without an explicit `windowScene` goes to a foreground
-    /// window: the one that has focus, or when none has — a Mac app that is not
-    /// frontmost — the one the user was last in: the window that last had focus
-    /// (iOS 17 and later) or was last touched or clicked. That record only
-    /// starts with the first popup.
-    /// An app that supports multiple windows can call this once at launch so
-    /// the record is already there. It is cheap, and calling it again does
-    /// nothing.
+    /// Call once at launch in an app with several windows; otherwise the record of the window last
+    /// used only starts with the first popup.
     @MainActor
     public func startTrackingActiveWindow() {
         WPActiveSceneTracker.shared.start()
     }
-
-    // MARK: - Public API (SwiftUI presets)
 
     @discardableResult @MainActor
     public func show<Content: View>(
@@ -68,8 +54,6 @@ public final class WPPopup: @unchecked Sendable {
         await presentSwiftUI(content(), configuration: configuration)
     }
 
-    // MARK: - Show (SwiftUI)
-
     @discardableResult @MainActor
     public func showPopup<R, V: View>(
         swiftUIView: V,
@@ -85,8 +69,6 @@ public final class WPPopup: @unchecked Sendable {
     ) -> WPPopupDismissAction {
         presentSwiftUIDetached(swiftUIView, configuration: configuration)
     }
-
-    // MARK: - Show (UIViewController)
 
     @discardableResult @MainActor
     public func showPopup<R>(
@@ -104,8 +86,6 @@ public final class WPPopup: @unchecked Sendable {
         presentContentDetached(WPPopupContent(controller: viewController), configuration: configuration)
     }
 
-    // MARK: - Show (UIView)
-
     @discardableResult @MainActor
     public func showPopup<R>(
         view: UIView,
@@ -121,8 +101,6 @@ public final class WPPopup: @unchecked Sendable {
     ) -> WPPopupDismissAction {
         presentContentDetached(WPPopupContent(view: view), configuration: configuration)
     }
-
-    // MARK: - Presentation helpers
 
     @MainActor
     private func presentSwiftUI<Content: View>(
@@ -186,8 +164,6 @@ public final class WPPopup: @unchecked Sendable {
         await gate.value()
         return dismissAction.getReturnValue()
     }
-
-    // MARK: - Private
 
     @MainActor
     private func present(
@@ -257,8 +233,6 @@ public final class WPPopup: @unchecked Sendable {
         return window
     }
 
-    /// The scene named by the configuration while it is still connected,
-    /// otherwise the one the user is interacting with.
     @MainActor
     private func resolveScene(for configuration: WPPopupConfiguration) -> UIWindowScene? {
         if let scene = configuration.windowScene, scene.activationState != .unattached {
@@ -281,17 +255,11 @@ public final class WPPopup: @unchecked Sendable {
 
     @MainActor
     private func restoreKeyWindow(from window: WPPassthroughWindow) {
-        // Prefer the window that was key before we took over — but only if it can
-        // still become key (it may have been hidden or closed in the meantime).
         if let previous = window.previousKeyWindow, !previous.isHidden, previous.canBecomeKey {
             previous.makeKey()
             return
         }
 
-        // Otherwise fall back to the top-most visible window that can become key.
-        // `canBecomeKey` already encodes WPPassthroughWindow's own rule
-        // (it returns `isKeyWindowEnabled`), so a non-key-enabled passthrough
-        // window is excluded while normal app windows remain eligible.
         let fallback = window.windowScene?.windows
             .filter { $0 !== window && !$0.isHidden && $0.canBecomeKey }
             .sorted { $0.windowLevel.rawValue > $1.windowLevel.rawValue }

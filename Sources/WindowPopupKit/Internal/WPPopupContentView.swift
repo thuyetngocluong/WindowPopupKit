@@ -60,13 +60,9 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Public
-
     func dismissImmediately() {
         dismiss()
     }
-
-    // MARK: - Setup
 
     private func setup(parentController: WPPopupRootViewController) {
         backgroundView = parentController.backgroundView
@@ -104,18 +100,12 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Layout
-
-    /// Below the default compression resistance (750), above the centering.
+    /// Must stay below the default compression resistance (750) and above the centering.
     private static let horizontalEdgeGuardPriority = UILayoutPriority(745)
     private static let horizontalCenterPriority = UILayoutPriority(740)
     private static let topPinPriority = UILayoutPriority(999)
-    /// A size rule that has a cap beside it (`maxWidth` / `maxHeight`): just
-    /// below required, so the cap wins without a conflict, and far above
-    /// everything the content asks for.
+    /// Just below required, so a `maxWidth` / `maxHeight` cap wins without a conflict.
     private static let cappedSizePriority = UILayoutPriority(990)
-    /// Where a capped `.fill` width goes with the room the cap leaves. Below the
-    /// rule above, so it decides nothing until the cap bites.
     private static let cappedFillCenterPriority = UILayoutPriority(980)
 
     private func setupConstraints() {
@@ -131,14 +121,6 @@ class WPPopupContentView: UIView {
 
         var active: [NSLayoutConstraint] = []
 
-        // A popup sized by its content, a constant or a ratio is centered in the
-        // safe area, not the window: the two differ whenever one side carries an
-        // inset the other does not (e.g. a vertical system bar along one edge).
-        // The size itself is still measured against the window, so a wide popup
-        // centered on an off-center safe area could hang past a window edge; the
-        // edge guards outrank the centering to keep it inside. Both stay below
-        // the content's compression resistance, so a popup wider than the window
-        // overflows evenly, as it always has.
         let centerInSafeArea: () -> [NSLayoutConstraint] = { [unowned self] in
             let center = centerXAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.centerXAnchor)
             center.priority = Self.horizontalCenterPriority
@@ -149,11 +131,6 @@ class WPPopupContentView: UIView {
             return [center, leadingGuard, trailingGuard]
         }
 
-        // A cap always wins over the size it sits beside: "fill the window, but
-        // no wider than 640" means 640 in a wide window. Both would otherwise be
-        // required constraints, and Auto Layout would break one of them at
-        // random. The rule steps down only when there is a cap, so an uncapped
-        // popup is laid out exactly as before.
         let widthIsCapped: Bool = {
             if case .intrinsic = constraints.maxWidth { return false }
             return true
@@ -167,7 +144,6 @@ class WPPopupContentView: UIView {
             return constraint
         }
 
-        // Width
         switch constraints.width {
         case .intrinsic:
             if !isCustomPosition { active.append(contentsOf: centerInSafeArea()) }
@@ -182,11 +158,6 @@ class WPPopupContentView: UIView {
                 active.append(yielding(leadingAnchor.constraint(equalTo: superview.leadingAnchor, constant: padding), widthIsCapped))
                 active.append(yielding(trailingAnchor.constraint(equalTo: superview.trailingAnchor, constant: -padding), widthIsCapped))
                 if widthIsCapped {
-                    // Once the cap bites, the two pins can no longer both hold.
-                    // They are equally strong, so every spot between them costs
-                    // the same and this weaker constraint picks one: the middle
-                    // of the safe area, like any other popup narrower than its
-                    // window. The padding stays a hard limit on both sides.
                     let center = centerXAnchor.constraint(equalTo: superview.safeAreaLayoutGuide.centerXAnchor)
                     center.priority = Self.cappedFillCenterPriority
                     active.append(center)
@@ -198,7 +169,6 @@ class WPPopupContentView: UIView {
             }
         }
 
-        // Max width
         switch constraints.maxWidth {
         case .intrinsic:
             break
@@ -210,7 +180,6 @@ class WPPopupContentView: UIView {
             active.append(widthAnchor.constraint(lessThanOrEqualTo: superview.widthAnchor, constant: -2 * padding))
         }
 
-        // Height
         switch constraints.height {
         case .intrinsic:
             break
@@ -223,9 +192,6 @@ class WPPopupContentView: UIView {
                 let top = topAnchor.constraint(equalTo: superview.topAnchor, constant: padding)
                 let bottom = bottomAnchor.constraint(equalTo: superview.bottomAnchor, constant: -padding)
                 if heightIsCapped {
-                    // The edge the popup is anchored to keeps its pin and the
-                    // other one gives way; a centered popup lets go of both and
-                    // is held by its centering constraint below.
                     switch configuration.position {
                     case .top:
                         bottom.priority = Self.cappedSizePriority
@@ -243,7 +209,6 @@ class WPPopupContentView: UIView {
             }
         }
 
-        // Max height
         switch constraints.maxHeight {
         case .intrinsic:
             break
@@ -255,17 +220,11 @@ class WPPopupContentView: UIView {
             active.append(heightAnchor.constraint(lessThanOrEqualTo: superview.heightAnchor, constant: -2 * padding))
         }
 
-        // Position
         let offset = constraints.verticalOffset
-        // A `.fill` height has already pinned both edges to the window, so a
-        // second pin on one of them could only repeat it or contradict it.
         let heightFillsWindow: Bool = {
             if case .fill = constraints.height { return true }
             return false
         }()
-        // The anchor is a layout guide, not an inset read once: it follows the
-        // safe area through every resize, rotation and fold. A full-screen popup
-        // covers the window by definition, whatever the flags say.
         let safeAreaGuide = superview.safeAreaLayoutGuide
         let anchorsTopToWindow = constraints.safeArea.overridesTop || constraints.isFullScreen
         let anchorsBottomToWindow = constraints.safeArea.overridesBottom || constraints.isFullScreen
@@ -283,7 +242,6 @@ class WPPopupContentView: UIView {
                 active.append(bottomAnchor.constraint(equalTo: bottom, constant: -offset))
             }
             if let topInset = constraints.topInsetFromSafeArea, case .intrinsic = constraints.height {
-                // Just below required, so a `maxHeight` cap wins without a conflict.
                 let topPin = topAnchor.constraint(equalTo: safeAreaGuide.topAnchor, constant: topInset)
                 topPin.priority = Self.topPinPriority
                 active.append(topPin)
@@ -296,10 +254,7 @@ class WPPopupContentView: UIView {
         NSLayoutConstraint.activate(active)
     }
 
-    // MARK: - Appearance
-
     private func applyContentAppearance() {
-        // Background
         switch configuration.contentBackground {
         case .clear:
             backgroundColor = .clear
@@ -324,7 +279,6 @@ class WPPopupContentView: UIView {
             imageView.wpPinEdges(to: self)
         }
 
-        // Round Corners
         let rc = configuration.roundCorners
         if rc.radius > 0 {
             layer.cornerRadius = rc.radius
@@ -339,7 +293,6 @@ class WPPopupContentView: UIView {
             }
         }
 
-        // Shadow
         if let shadow = configuration.shadow {
             layer.shadowColor = shadow.color.cgColor
             layer.shadowOpacity = shadow.opacity
@@ -348,7 +301,6 @@ class WPPopupContentView: UIView {
             clipsToBounds = false
         }
 
-        // Border
         if let border = configuration.border {
             layer.borderColor = border.color.cgColor
             layer.borderWidth = border.width
@@ -396,8 +348,6 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Haptic
-
     private func triggerHaptic() {
         switch configuration.hapticFeedback {
         case .none: break
@@ -416,8 +366,6 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Gesture
-
     @objc private func handleContentTap() {
         dismiss()
     }
@@ -432,11 +380,8 @@ class WPPopupContentView: UIView {
                 trackedScrollView = findScrollView(in: content.view)
             }
             if let scroll = trackedScrollView {
-                // A pan is recognized only after the finger has travelled a
-                // little, so where it is now is not where it went down. Next to
-                // the scroll view's edge those few points decide which side the
-                // drag started on: a finger that lands on a grab handle and
-                // moves down is already over the list by the time this runs.
+                // The pan is recognized a few points after touch-down, when the finger may already be over
+                // the list, so the start is computed back.
                 let now = gesture.location(in: scroll)
                 let travelled = gesture.translation(in: scroll)
                 let touchDown = CGPoint(x: now.x - travelled.x, y: now.y - travelled.y)
@@ -454,36 +399,22 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Pan Phases
-
-    /// Phase 1: Non-dismiss direction (e.g. drag up on bottom sheet) — sheet rubber-bands, unless the drag belongs to the inner scroll
-    /// Phase 2: Dismiss direction (e.g. scroll down on bottom sheet) → evaluate sheet drag vs inner scroll
     private func handlePanChanged(gesture: UIPanGestureRecognizer, translation: CGPoint) {
         var translation = translation
         let isDismissDir = isDismissDirection(translation.y)
 
-        // Phase 1: Non-dismiss direction
         if !isDismissDir {
-            // Back at rest with the finger moving up: a drag that started on the
-            // scroll view goes back to it. Any other drag stays with the sheet,
-            // and its translation already counts from the resting place.
             if isDraggingSheet && panStartedInsideScroll && transform.ty == 0 && translation.y <= 0 {
                 isDraggingSheet = false
                 gesture.setTranslation(.zero, in: superview)
                 translation = gesture.translation(in: superview)
             }
-            // Sheet rubber-bands when:
-            //   • the pan started outside the scroll view (e.g. on a header/handle), OR
-            //   • inner scroll is at its top edge and the finger pulls down.
-            // Otherwise the inner scroll absorbs the gesture normally: a finger
-            // moving up on a list scrolls it, also when the list is at its top.
             let scrollAtTop = (trackedScrollView?.contentOffset.y ?? 0) <= 0
             let allowSheetOverdrag = !panStartedInsideScroll || (scrollAtTop && translation.y > 0)
             if !allowSheetOverdrag {
                 if !isDraggingSheet { return }
             } else {
                 if panStartedInsideScroll && !isDraggingSheet {
-                    // Start from rest, not from what scrolled the list so far.
                     gesture.setTranslation(.zero, in: superview)
                     translation = gesture.translation(in: superview)
                 }
@@ -495,17 +426,11 @@ class WPPopupContentView: UIView {
             }
         }
 
-        // Phase 2: Dismiss direction → decide sheet drag vs inner scroll
         if !isDraggingSheet {
             guard shouldBeginSheetDrag(gesture: gesture) else { return }
-            // The sheet starts from rest: what the finger travelled before this
-            // moved the list, or was needed to recognize the pan.
             translation = gesture.translation(in: superview)
         }
 
-        // Hold the list still while a drag that began on it moves the sheet.
-        // One that began elsewhere never reaches the list, which stays where
-        // the user left it.
         if panStartedInsideScroll { trackedScrollView?.contentOffset.y = 0 }
 
         let y = isDismissDir ? translation.y : 0
@@ -513,11 +438,6 @@ class WPPopupContentView: UIView {
         updateBackgroundAlpha(for: y)
     }
 
-    /// Where the popup goes when it is dragged away from its dismiss direction.
-    ///
-    /// A popup that rests on the bottom of the window stretches, so its bottom
-    /// edge stays there: moved as a whole, it would let the screen behind it
-    /// show underneath. One that floats has no edge to keep and moves.
     private func overdragTransform(for translation: CGFloat) -> CGAffineTransform {
         let height = max(bounds.height, 1)
         let offset = rubberBandOffset(translation, dimension: height)
@@ -527,14 +447,12 @@ class WPPopupContentView: UIView {
         return Self.verticalStretch(by: -offset, height: height)
     }
 
-    /// `center` and `bounds` do not change with the transform, so this holds in
-    /// the middle of a drag too.
+    /// Not `frame`: it changes with the drag transform, `center` and `bounds` do not.
     private var restsOnWindowBottom: Bool {
         guard case .bottom = configuration.position, let superview else { return false }
         return center.y + bounds.height / 2 >= superview.bounds.maxY - 0.5
     }
 
-    /// Makes a view `amount` points taller, upward, with its bottom edge fixed.
     private static func verticalStretch(by amount: CGFloat, height: CGFloat) -> CGAffineTransform {
         CGAffineTransform(translationX: 0, y: -amount / 2)
             .scaledBy(x: 1, y: (height + amount) / height)
@@ -547,9 +465,6 @@ class WPPopupContentView: UIView {
     }
 
     private func shouldBeginSheetDrag(gesture: UIPanGestureRecognizer) -> Bool {
-        // A drag that starts on the scroll view scrolls it first, and the sheet
-        // takes over once the content is back at its top. A drag that starts
-        // anywhere else — a header, a grab handle — always moves the sheet.
         if panStartedInsideScroll, let scrollView = trackedScrollView {
             guard scrollView.contentOffset.y <= 0 else { return false }
             scrollView.contentOffset.y = 0
@@ -580,8 +495,6 @@ class WPPopupContentView: UIView {
         }
     }
 
-    // MARK: - Dismiss Direction Helpers
-
     private func isDismissDirection(_ y: CGFloat) -> Bool {
         switch configuration.position {
         case .bottom:
@@ -611,8 +524,6 @@ class WPPopupContentView: UIView {
         backgroundView?.alpha = 1 - progress * 0.5
     }
 
-    // MARK: - ScrollView
-
     private func findScrollView(in view: UIView) -> UIScrollView? {
         if let scrollView = view as? UIScrollView {
             return scrollView
@@ -625,15 +536,12 @@ class WPPopupContentView: UIView {
         return nil
     }
 
-    // MARK: - Animation
-
     private func animateIn() async {
         guard let superview else { return }
 
         let anim = configuration.entranceAnimation
-        // The popup was set up before its window was shown. Settle the layout
-        // now that it is, so the off-screen start below is measured from where
-        // the popup will actually rest — final frame and safe area included.
+        // The popup was set up before its window was shown: without this pass the off-screen start is
+        // measured from the wrong frame.
         superview.layoutIfNeeded()
         applyEntranceState(in: superview, animation: anim)
         backgroundView?.alpha = 0
@@ -768,14 +676,8 @@ class WPPopupContentView: UIView {
         }
     }
 
-    /// A scale about `anchor` — a point in the popup's unit coordinate space,
-    /// `(0, 0)` its top-left corner — instead of about its center.
-    ///
-    /// The anchor is folded into the transform rather than set on the layer.
-    /// Auto Layout positions a view by its center on the assumption that the
-    /// layer's anchor point is the default, so a layout pass that lands while a
-    /// different one is in place (a window resize or a fold in the middle of the
-    /// animation) leaves the popup displaced by part of its own size.
+    /// Not `layer.anchorPoint`: Auto Layout assumes the default one, so a resize during the
+    /// animation would leave the popup displaced.
     static func scaling(by scale: CGFloat, about anchor: CGPoint?, in size: CGSize) -> CGAffineTransform {
         let scaling = CGAffineTransform(scaleX: scale, y: scale)
         guard let anchor else { return scaling }
@@ -798,8 +700,6 @@ class WPPopupContentView: UIView {
         dismissGate.resolve(with: ())
     }
 }
-
-// MARK: - UIGestureRecognizerDelegate
 
 extension WPPopupContentView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {

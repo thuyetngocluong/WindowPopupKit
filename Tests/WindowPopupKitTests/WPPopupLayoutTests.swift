@@ -1,9 +1,6 @@
 import XCTest
 @testable import WindowPopupKit
 
-/// Lays a popup out in a real window and checks where it lands, for window
-/// shapes the presets used to get wrong: one-sided horizontal insets (a vertical
-/// system bar), no top inset, and a window that is not the size of the screen.
 @MainActor
 final class WPPopupLayoutTests: XCTestCase {
 
@@ -15,11 +12,7 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     private struct Layout {
-        /// The popup's frame in its window, ignoring any entrance transform.
         var frame: CGRect
-        /// The safe area the window actually reported. The simulator adds its own
-        /// status bar and home indicator to whatever a test asks for, so every
-        /// expectation is derived from this rather than from fixed numbers.
         var safeArea: UIEdgeInsets
         var window: CGSize
 
@@ -92,10 +85,7 @@ final class WPPopupLayoutTests: XCTestCase {
         return configuration
     }
 
-    /// A system bar along one side only, as on a folded or unfolded iPhone Duo.
     private let verticalBar = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 84)
-
-    // MARK: - Horizontal centering
 
     func testNarrowPopupIsCenteredInTheSafeArea() {
         let layout = layOut(centered(width: .constant(200)), extraSafeArea: verticalBar)
@@ -113,8 +103,6 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     func testWidePopupStaysInsideTheWindowBesideAVerticalBar() {
-        // 90% of the window does not fit beside the bar; it must not hang past
-        // the opposite edge of the window to stay centered on the safe area.
         let layout = layOut(centered(width: .ratio(0.9)), extraSafeArea: verticalBar)
         XCTAssertEqual(layout.frame.width, 466 * 0.9, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(layout.frame.minX, -0.5)
@@ -141,8 +129,6 @@ final class WPPopupLayoutTests: XCTestCase {
         XCTAssertEqual(layout.frame.width, 466, accuracy: 0.5)
         XCTAssertEqual(layout.frame.maxY, 678, accuracy: 0.5)
     }
-
-    // MARK: - Modal
 
     func testDefaultModalStopsBelowTheSafeAreaAndReachesTheBottom() {
         let layout = layOut(.defaultModal, extraSafeArea: UIEdgeInsets(top: 40, left: 0, bottom: 0, right: 0))
@@ -176,8 +162,6 @@ final class WPPopupLayoutTests: XCTestCase {
         XCTAssertEqual(layout.frame.height, 339, accuracy: 0.5)
         XCTAssertEqual(layout.frame.maxY, 678, accuracy: 0.5)
     }
-
-    // MARK: - Safe-area flags
 
     private let barsTopAndBottom = UIEdgeInsets(top: 20, left: 0, bottom: 20, right: 0)
     private let windowRect = CGRect(x: 0, y: 0, width: 466, height: 678)
@@ -237,7 +221,6 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     func testFullScreenPopupCoversTheWindowWhateverTheFlags() {
-        // The hand-built shape `becomeKeyWindow` asks for, anchored either way.
         for position in [WPPopupConfiguration.Position.top, .bottom, .center] {
             let layout = layOut(anchored(position, height: .ratio(1.0)), extraSafeArea: barsTopAndBottom)
             assertFrame(layout.frame, equals: windowRect)
@@ -256,11 +239,7 @@ final class WPPopupLayoutTests: XCTestCase {
         }
     }
 
-    // MARK: - Resizing during an animation
-
     func testResizeDuringAnAnchoredAnimationLeavesThePopupWhereLayoutPutsIt() async throws {
-        // A scale animation about the popup's top-left corner, caught mid-flight
-        // by a window resize (a fold, a window drag).
         var configuration = centered(width: .constant(200))
         configuration.displayDuration = .infinity
         configuration.entranceAnimation = .init(
@@ -272,8 +251,6 @@ final class WPPopupLayoutTests: XCTestCase {
 
         let popup = presented.popup
         try await Task.sleep(nanoseconds: 100_000_000)
-        // Without this the resize could miss the animation on a slow machine
-        // and the test would pass against any implementation.
         XCTAssertFalse(popup.layer.animationKeys()?.isEmpty ?? true, "the entrance animation is not in flight")
         presented.window.frame = CGRect(x: 0, y: 0, width: 800, height: 600)
         presented.window.layoutIfNeeded()
@@ -285,25 +262,19 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     func testAnchoredScaleKeepsItsAnchorInPlace() {
-        // The transform is applied about the view's center, so points are
-        // measured from there: the top-left corner of a 200 x 100 view.
         let size = CGSize(width: 200, height: 100)
         let topLeft = CGPoint(x: -100, y: -50)
         let anchored = WPPopupContentView.scaling(by: 0.5, about: CGPoint(x: 0, y: 0), in: size)
         XCTAssertEqual(topLeft.applying(anchored).x, topLeft.x, accuracy: 0.001)
         XCTAssertEqual(topLeft.applying(anchored).y, topLeft.y, accuracy: 0.001)
-        // ...while the opposite corner travels half the diagonal toward it.
         let bottomRight = CGPoint(x: 100, y: 50).applying(anchored)
         XCTAssertEqual(bottomRight.x, 0, accuracy: 0.001)
         XCTAssertEqual(bottomRight.y, 0, accuracy: 0.001)
 
-        // Without an anchor, and about the center, it is a plain scale.
         let plain = CGAffineTransform(scaleX: 0.5, y: 0.5)
         XCTAssertEqual(WPPopupContentView.scaling(by: 0.5, about: nil, in: size), plain)
         XCTAssertEqual(WPPopupContentView.scaling(by: 0.5, about: CGPoint(x: 0.5, y: 0.5), in: size), plain)
     }
-
-    // MARK: - Toast
 
     func testDefaultToastKeepsAMarginFromTheTopEdge() {
         let layout = layOut(.defaultToast, extraSafeArea: verticalBar, contentSize: CGSize(width: 100, height: 44))
@@ -311,9 +282,6 @@ final class WPPopupLayoutTests: XCTestCase {
         XCTAssertEqual(layout.frame.width, 466, accuracy: 0.5)
     }
 
-    // MARK: - Size caps
-
-    /// A wide window: an unfolded iPhone Duo, an iPad or a Mac window.
     private let wideWindow = CGSize(width: 951, height: 669)
     private let sheetContent = CGSize(width: 100, height: 120)
 
@@ -345,8 +313,6 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     func testMaxWidthLeavesAFillWidthAloneInANarrowerWindow() {
-        // The cap does not bite, so the popup spans the window exactly as an
-        // uncapped `.fill` does, vertical bar or not.
         let layout = layOut(sheet(maxWidth: .constant(640)), extraSafeArea: verticalBar, contentSize: sheetContent)
         XCTAssertEqual(layout.frame.minX, 0, accuracy: 0.5)
         XCTAssertEqual(layout.frame.width, 466, accuracy: 0.5)
@@ -359,8 +325,6 @@ final class WPPopupLayoutTests: XCTestCase {
     }
 
     func testCappedFillWidthStaysInsideItsPaddingBesideAWideBar() {
-        // The safe area is far off center here: centering a 640 pt popup on it
-        // would push the popup past its leading padding.
         let wideBar = UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 300)
         let layout = layOut(
             sheet(width: .fill(padding: 20), maxWidth: .constant(640)),

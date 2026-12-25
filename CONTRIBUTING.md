@@ -27,10 +27,11 @@ xcodebuild -scheme WindowPopupKit -destination 'platform=iOS Simulator,name=iPho
   third-party dependencies. Please don't add one without opening an issue to
   discuss it first.
 - **Match the existing style.** Follow the conventions already in the code:
-  the `WP` prefix for public types, `MARK:` section comments, and the
+  the `WP` prefix for public types and the
   configuration / presets layout under `Sources/WindowPopupKit/Configuration`.
-- **Public API is documented.** Add doc comments to new public types and
-  methods.
+- **Clean code over comments.** Names and tests carry the meaning. Comment only a
+  trap a reader could not see, or public behaviour a caller could not guess, in
+  one or two lines.
 - **Add tests** for new value-type logic where practical
   (see `Tests/WindowPopupKitTests`).
 - **Mind the safe area.** Interactive elements in example/demo content must stay

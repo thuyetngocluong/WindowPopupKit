@@ -1,7 +1,5 @@
 import UIKit
 
-// MARK: - User Interaction
-
 extension WPPopupConfiguration {
 
     public enum UserInteraction: Sendable {
@@ -10,8 +8,6 @@ extension WPPopupConfiguration {
         case absorbTouches
     }
 }
-
-// MARK: - Scroll (Drag to Dismiss)
 
 extension WPPopupConfiguration {
 
@@ -30,26 +26,19 @@ extension WPPopupConfiguration {
         public static let enabled = Scroll(isEnabled: true, dismissThreshold: 0.5)
         public static let scrollOnly = Scroll(isEnabled: true, canDismiss: false)
 
-        /// Dismiss when user drags ≥ 1/3 of sheet height.
         public static let oneThird = Scroll(isEnabled: true, dismissThreshold: 1.0 / 3.0)
-        /// Dismiss when user drags ≥ 1/4 of sheet height.
         public static let oneFourth = Scroll(isEnabled: true, dismissThreshold: 1.0 / 4.0)
-        /// Dismiss when user drags ≥ 1/5 of sheet height.
         public static let oneFifth = Scroll(isEnabled: true, dismissThreshold: 1.0 / 5.0)
 
         public static func edgeCrossing(threshold: CGFloat = 0.5) -> Scroll {
             Scroll(isEnabled: true, dismissThreshold: threshold)
         }
 
-        /// Custom dismiss ratio. `ratio` ∈ (0, 1) — fraction of sheet height that
-        /// user must drag (in the dismiss direction) before the sheet is dismissed.
         public static func dismissAt(_ ratio: CGFloat) -> Scroll {
             Scroll(isEnabled: true, dismissThreshold: ratio)
         }
     }
 }
-
-// MARK: - Haptic Feedback
 
 extension WPPopupConfiguration {
 
@@ -63,8 +52,6 @@ extension WPPopupConfiguration {
         case heavy
     }
 }
-
-// MARK: - Lifecycle Events
 
 extension WPPopupConfiguration {
 

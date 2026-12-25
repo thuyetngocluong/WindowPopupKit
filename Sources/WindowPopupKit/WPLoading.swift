@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: - WPLoadingIdentifier
-
 public struct WPLoadingIdentifier: Hashable, Sendable, ExpressibleByStringLiteral {
 
     public let rawValue: String
@@ -14,8 +12,6 @@ public struct WPLoadingIdentifier: Hashable, Sendable, ExpressibleByStringLitera
         self.rawValue = value
     }
 }
-
-// MARK: - WPLoading
 
 @MainActor
 public final class WPLoading {
@@ -59,8 +55,6 @@ public final class WPLoading {
         dismiss()
     }
 }
-
-// MARK: - Default Loading View
 
 private struct WPDefaultLoadingView: View {
 

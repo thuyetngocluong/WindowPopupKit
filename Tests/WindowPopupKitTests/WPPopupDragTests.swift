@@ -1,8 +1,6 @@
 import XCTest
 @testable import WindowPopupKit
 
-/// Drag-to-dismiss on a sheet whose content has a fixed header above a scroll
-/// view, driven through the popup's own pan handler with a scripted recognizer.
 @MainActor
 final class WPPopupDragTests: XCTestCase {
 
@@ -13,14 +11,9 @@ final class WPPopupDragTests: XCTestCase {
         try await super.tearDown()
     }
 
-    /// A pan recognizer that reports what the test tells it to, the way the
-    /// real one would: its location is where the finger is now, and its
-    /// translation counts from the touch-down or from the last reset.
     private final class ScriptedPan: UIPanGestureRecognizer {
         var scriptedState: UIGestureRecognizer.State = .possible
-        /// Where the finger went down, in the popup's coordinate space.
         private(set) var touchDown: CGPoint = .zero
-        /// How far down the finger has moved since.
         var travelled: CGFloat = 0
         private var translationOrigin: CGFloat = 0
         weak var popup: UIView?
@@ -51,7 +44,6 @@ final class WPPopupDragTests: XCTestCase {
         }
     }
 
-    /// How far a finger moves before UIKit recognizes a pan.
     private static let recognitionDistance: CGFloat = 10
 
     private struct Sheet {
@@ -60,13 +52,10 @@ final class WPPopupDragTests: XCTestCase {
         var pan: ScriptedPan
 
         static let headerHeight: CGFloat = 60
-        /// A point on the fixed header, and one on the list below it.
         static let onHeader = CGPoint(x: 100, y: 20)
         static let onList = CGPoint(x: 100, y: 200)
     }
 
-    /// A 400 pt bottom sheet: a 60 pt header above a scroll view with far more
-    /// content than fits.
     private func presentSheet(
         scrolledTo offset: CGFloat,
         scroll: WPPopupConfiguration.Scroll = .enabled,
@@ -117,22 +106,17 @@ final class WPPopupDragTests: XCTestCase {
         return Sheet(popup: popup, list: list, pan: pan)
     }
 
-    /// Delivers one recognizer callback with the finger `travelled` points
-    /// below where it went down.
     private func send(_ sheet: Sheet, _ state: UIGestureRecognizer.State, travelled: CGFloat) {
         sheet.pan.scriptedState = state
         sheet.pan.travelled = travelled
         sheet.popup.perform(NSSelectorFromString("handlePan:"), with: sheet.pan)
     }
 
-    /// Puts a finger down at `start`; the pan is recognized a few points later.
     private func beginDrag(_ sheet: Sheet, at start: CGPoint) {
         sheet.pan.putFingerDown(at: start)
         send(sheet, .began, travelled: Self.recognitionDistance)
     }
 
-    /// Puts a finger down at `start` and, once the pan is recognized, moves it
-    /// `distance` points further down, or up when negative.
     private func drag(_ sheet: Sheet, from start: CGPoint, by distance: CGFloat) {
         let recognized = distance < 0 ? -Self.recognitionDistance : Self.recognitionDistance
         sheet.pan.putFingerDown(at: start)
@@ -141,12 +125,9 @@ final class WPPopupDragTests: XCTestCase {
         send(sheet, .changed, travelled: recognized + distance)
     }
 
-    /// The popup's edges in the window, with its transform applied.
     private func edges(_ sheet: Sheet) -> (top: CGFloat, bottom: CGFloat) {
         (sheet.popup.frame.minY, sheet.popup.frame.maxY)
     }
-
-    // MARK: - Where the drag starts
 
     func testHeaderDragMovesTheSheetWhileTheListIsScrolled() {
         let sheet = presentSheet(scrolledTo: 150)
@@ -170,8 +151,6 @@ final class WPPopupDragTests: XCTestCase {
         let sheet = presentSheet(scrolledTo: 0)
 
         beginDrag(sheet, at: Sheet.onList)
-        // The list's own pan follows the same finger and pulls its content past
-        // the top; the sheet takes the drag over and puts the list back.
         sheet.list.contentOffset.y = -30
         send(sheet, .changed, travelled: 120)
 
@@ -186,8 +165,6 @@ final class WPPopupDragTests: XCTestCase {
     }
 
     func testDragThatStartsOnTheHeaderAndIsRecognizedOverTheListIsAHeaderDrag() {
-        // The finger lands on the last few points of the header; by the time the
-        // pan is recognized it has crossed onto the list.
         let sheet = presentSheet(scrolledTo: 150)
         let bottomOfHeader = CGPoint(x: 100, y: Sheet.headerHeight - 4)
         XCTAssertGreaterThan(bottomOfHeader.y + Self.recognitionDistance, Sheet.headerHeight)
@@ -199,7 +176,6 @@ final class WPPopupDragTests: XCTestCase {
     }
 
     func testDragThatStartsOnTheListAndIsRecognizedOverTheHeaderIsAListDrag() {
-        // The mirror image: down on the first points of the list, moving up.
         let sheet = presentSheet(scrolledTo: 150)
         sheet.pan.putFingerDown(at: CGPoint(x: 100, y: Sheet.headerHeight + 4))
         send(sheet, .began, travelled: -Self.recognitionDistance)
@@ -225,8 +201,6 @@ final class WPPopupDragTests: XCTestCase {
         send(sheet, .changed, travelled: 315)
         XCTAssertEqual(sheet.popup.transform.ty, 10, accuracy: 0.5)
     }
-
-    // MARK: - Away from the dismiss direction
 
     func testUpwardDragOnTheHeaderKeepsTheBottomEdgeOnTheWindow() {
         let sheet = presentSheet(scrolledTo: 0)
@@ -278,8 +252,6 @@ final class WPPopupDragTests: XCTestCase {
     }
 
     func testHeaderDragThatTurnsAroundAtTheRestingPlaceStillStretchesTheSheet() {
-        // The callback on which the sheet takes a drag over leaves it at rest,
-        // and a slow drag back can land exactly there.
         for before in [[], [40, 0]] as [[CGFloat]] {
             let sheet = presentSheet(scrolledTo: 0)
 
@@ -324,8 +296,6 @@ final class WPPopupDragTests: XCTestCase {
         XCTAssertEqual(root.backgroundView.alpha, 1, accuracy: 0.01)
     }
 
-    // MARK: - Other positions
-
     func testACenteredPopupDoesNotJumpOrCloseWhenItsListReachesTheTop() {
         var dismissed = false
         let sheet = presentSheet(scrolledTo: 300, position: .center) { dismissed = true }
@@ -355,14 +325,12 @@ final class WPPopupDragTests: XCTestCase {
         XCTAssertEqual(sheet.popup.frame.height, 400, accuracy: 0.5)
     }
 
-    // MARK: - Letting go
-
     func testHeaderDragPastTheThresholdDismissesAScrolledSheet() {
         var dismissed = false
         let sheet = presentSheet(scrolledTo: 150) { dismissed = true }
 
         drag(sheet, from: Sheet.onHeader, by: 120)
-        send(sheet, .changed, travelled: 290)   // 280 since the sheet took the drag: past half of 400
+        send(sheet, .changed, travelled: 290)
         send(sheet, .ended, travelled: 290)
 
         XCTAssertTrue(dismissed)
@@ -373,7 +341,7 @@ final class WPPopupDragTests: XCTestCase {
         let sheet = presentSheet(scrolledTo: 150) { dismissed = true }
 
         drag(sheet, from: Sheet.onHeader, by: 120)
-        send(sheet, .changed, travelled: 140)   // 130 since the sheet took the drag: short of half
+        send(sheet, .changed, travelled: 140)
         XCTAssertEqual(sheet.popup.transform.ty, 130, accuracy: 0.5)
         send(sheet, .ended, travelled: 140)
 

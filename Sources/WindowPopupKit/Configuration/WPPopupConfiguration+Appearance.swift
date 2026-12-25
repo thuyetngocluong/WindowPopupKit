@@ -1,7 +1,5 @@
 import UIKit
 
-// MARK: - Background Style
-
 extension WPPopupConfiguration {
 
     public enum BackgroundStyle: Sendable {
@@ -12,8 +10,6 @@ extension WPPopupConfiguration {
         case image(UIImage)
     }
 }
-
-// MARK: - Shadow
 
 extension WPPopupConfiguration {
 
@@ -38,8 +34,6 @@ extension WPPopupConfiguration {
         public static let `default` = Shadow()
     }
 }
-
-// MARK: - Round Corners
 
 extension WPPopupConfiguration {
 
@@ -67,8 +61,6 @@ extension WPPopupConfiguration {
         }
     }
 }
-
-// MARK: - Border
 
 extension WPPopupConfiguration {
 

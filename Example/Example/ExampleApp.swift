@@ -1,10 +1,3 @@
-//
-//  ExampleApp.swift
-//  Example
-//
-//  Created by Zoro4rk on 1/6/26.
-//
-
 import SwiftUI
 
 @main

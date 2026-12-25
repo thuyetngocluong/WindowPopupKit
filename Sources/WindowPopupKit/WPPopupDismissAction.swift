@@ -1,8 +1,6 @@
 import SwiftUI
 import os
 
-// MARK: - Dismiss Action
-
 
 public final class WPPopupDismissAction: Sendable {
     private let returnValue: OSAllocatedUnfairLock<(any Sendable)?> = .init(initialState: nil)
@@ -16,12 +14,8 @@ public final class WPPopupDismissAction: Sendable {
         return returnValue.withLock({ $0 })
     }
 
-    /// Whether a popup was shown for this action.
-    ///
-    /// `false` when nothing was shown because the app had no window scene to
-    /// show it in: before the first scene connects, or while the system runs the
-    /// app in the background without an interface. It stays `true` once the
-    /// popup has been dismissed, so it does not tell whether one is on screen.
+    /// `false` only when there was no window scene to show the popup in. Stays `true` after the
+    /// popup is dismissed, so it does not tell whether one is on screen.
     public var canDismiss: Bool {
         performDismiss.withLock({ $0 }) != nil
     }
@@ -38,8 +32,6 @@ public final class WPPopupDismissAction: Sendable {
         performDismiss?()
     }
 }
-
-// MARK: - Environment
 
 private struct WPPopupDismissKey: @preconcurrency EnvironmentKey {
     @MainActor static let defaultValue = WPPopupDismissAction()

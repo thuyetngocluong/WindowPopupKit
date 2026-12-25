@@ -3,8 +3,6 @@ import XCTest
 
 final class WPPopupConfigurationTests: XCTestCase {
 
-    // MARK: - DisplayDuration
-
     func testDisplayDurationInfinityHasNoNanoseconds() {
         XCTAssertNil(WPPopupConfiguration.DisplayDuration.infinity.nanoseconds)
     }
@@ -31,8 +29,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         }
     }
 
-    // MARK: - PositionConstraints.isFullScreen
-
     func testIsFullScreenTrueForFillZeroAndRatioOne() {
         let constraints = WPPopupConfiguration.PositionConstraints(width: .fill(padding: 0), height: .ratio(1.0))
         XCTAssertTrue(constraints.isFullScreen)
@@ -57,8 +53,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertFalse(WPPopupConfiguration.PositionConstraints().isFullScreen)
     }
 
-    // MARK: - Scroll
-
     func testScrollPresets() {
         XCTAssertFalse(WPPopupConfiguration.Scroll.disabled.isEnabled)
 
@@ -82,8 +76,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertEqual(WPPopupConfiguration.Scroll.edgeCrossing(threshold: 0.6).dismissThreshold, 0.6)
     }
 
-    // MARK: - Presets
-
     func testDefaultToastPreset() {
         let config = WPPopupConfiguration.defaultToast
         XCTAssertTrue(config.position.isTop)
@@ -106,13 +98,10 @@ final class WPPopupConfigurationTests: XCTestCase {
     }
 
     func testDefaultModalIsNotFullScreen() {
-        // Modal stops short of the top, so it is intentionally not a full-screen layout.
         XCTAssertFalse(WPPopupConfiguration.defaultModal.positionConstraints.isFullScreen)
     }
 
     func testDefaultModalHeightFollowsTheWindow() {
-        // No number captured from a screen or a window: the height is derived from
-        // a top pin against the safe area, so it stays right when the window resizes.
         let constraints = WPPopupConfiguration.defaultModal.positionConstraints
         XCTAssertTrue(WPPopupConfiguration.defaultModal.position.isBottom)
         XCTAssertNotNil(constraints.topInsetFromSafeArea)
@@ -131,7 +120,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertFalse(plain.overridesTop)
         XCTAssertFalse(plain.overridesBottom)
 
-        // Surfaces meant to reach the window edge say so explicitly.
         XCTAssertTrue(WPPopupConfiguration.defaultSheet.positionConstraints.safeArea.overridesBottom)
         XCTAssertTrue(WPPopupConfiguration.defaultModal.positionConstraints.safeArea.overridesBottom)
         XCTAssertTrue(WPPopupConfiguration.defaultToast.positionConstraints.safeArea.overridesTop)
@@ -146,8 +134,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         let config = WPPopupConfiguration.defaultPopup(at: CGPoint(x: 10, y: 20))
         XCTAssertTrue(config.position.isCustom)
     }
-
-    // MARK: - Animation
 
     func testAnimationNoneHasZeroDuration() {
         XCTAssertEqual(WPPopupConfiguration.Animation.none.duration, 0)
@@ -181,8 +167,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertEqual(spring.initialVelocity, 0.5)
     }
 
-    // MARK: - Identifiers
-
     func testToastIdentifierEqualityAndLiteral() {
         XCTAssertEqual(WPToastIdentifier.success.rawValue, "success")
         XCTAssertEqual(WPToastIdentifier("custom"), WPToastIdentifier("custom"))
@@ -199,8 +183,6 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertEqual(literal.rawValue, "spinner")
     }
 }
-
-// MARK: - Scene resolution
 
 final class WPSceneResolverTests: XCTestCase {
 
@@ -219,8 +201,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testKeyWindowBreaksTieBetweenForegroundScenes() {
-        // Two foreground scenes, neither focused nor touched yet: the one that
-        // owns a key window is the last-resort pick.
         let candidates = [
             Traits(activationState: .foregroundActive, ownsKeyWindow: false),
             Traits(activationState: .foregroundActive, ownsKeyWindow: true)
@@ -229,8 +209,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testActiveAppearanceBreaksTieBetweenKeyWindows() {
-        // On a Mac every window of the app can report itself key at once; the
-        // frontmost one is the only one drawn as active.
         let candidates = [
             Traits(activationState: .foregroundActive, ownsKeyWindow: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: true, hasActiveAppearance: true)
@@ -239,8 +217,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testLastTouchSettlesScenesTheSystemCannotTellApart() {
-        // Two Mac windows of one app: both foreground, both "key". Only the
-        // record of where the user last clicked separates them.
         let candidates = [
             Traits(activationState: .foregroundActive, ownsKeyWindow: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: true, isLastInteracted: true)
@@ -249,7 +225,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testLastTouchDoesNotResurrectABackgroundScene() {
-        // The window touched last may since have been sent to the background.
         let candidates = [
             Traits(activationState: .background, ownsKeyWindow: false, isLastInteracted: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: false)
@@ -258,8 +233,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testLastTouchOutranksKeyWindow() {
-        // Every scene has a key window of its own, so "key" says little; where
-        // the user last touched says which window they are in.
         let candidates = [
             Traits(activationState: .foregroundActive, ownsKeyWindow: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: false, isLastInteracted: true)
@@ -268,8 +241,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testActiveAppearanceOutranksAnOlderTouch() {
-        // The user clicked in one Mac window, then brought another to the front
-        // without touching its content.
         let candidates = [
             Traits(activationState: .foregroundActive, ownsKeyWindow: true, isLastInteracted: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: true, hasActiveAppearance: true)
@@ -278,8 +249,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testBackgroundSceneWithAKeyWindowLosesToTheVisibleOne() {
-        // Measured on iPad: a scene sent to the background still reports a key
-        // window. It must not capture the popup.
         let candidates = [
             Traits(activationState: .background, ownsKeyWindow: true),
             Traits(activationState: .foregroundActive, ownsKeyWindow: true, hasActiveAppearance: true, isLastInteracted: true)
@@ -304,8 +273,6 @@ final class WPSceneResolverTests: XCTestCase {
     }
 
     func testFallsBackToWhateverIsConnected() {
-        // While the app is still launching nothing is in the foreground yet; a
-        // popup shown then must still find a scene.
         let candidates = [
             Traits(activationState: .unattached, ownsKeyWindow: false),
             Traits(activationState: .background, ownsKeyWindow: false)
@@ -313,8 +280,6 @@ final class WPSceneResolverTests: XCTestCase {
         XCTAssertEqual(WPSceneResolver.preferredIndex(among: candidates), 1)
     }
 }
-
-// MARK: - Test Helpers
 
 private extension WPPopupConfiguration.Position {
     var isTop: Bool { if case .top = self { return true }; return false }

@@ -1,7 +1,5 @@
 import UIKit
 
-// MARK: - Position
-
 extension WPPopupConfiguration {
 
     public enum Position: Sendable {
@@ -11,8 +9,6 @@ extension WPPopupConfiguration {
         case custom(CGPoint)
     }
 }
-
-// MARK: - Position Constraints
 
 extension WPPopupConfiguration {
 
@@ -24,16 +20,8 @@ extension WPPopupConfiguration {
         public var verticalOffset: CGFloat = 0
         public var safeArea: SafeArea = .init()
 
-        /// Stretches a bottom-anchored popup upward until its top edge sits this
-        /// many points below the top of the safe area.
-        ///
-        /// The height is then derived from the window instead of being a number,
-        /// so it keeps following the window while it resizes, rotates or folds
-        /// (iPhone Duo, iPad multitasking, a Mac window).
-        ///
-        /// Applies only when `position` is `.bottom` and `height` is `.intrinsic`;
-        /// an explicit `height` wins and this value is ignored, and a `maxHeight`
-        /// still caps the result. `nil` (the default) disables it.
+        /// Only for `.bottom` with an `.intrinsic` height, which then follows the window.
+        /// An explicit `height` wins, and `maxHeight` still caps the result.
         public var topInsetFromSafeArea: CGFloat? = nil
 
         public init(
@@ -70,25 +58,8 @@ extension WPPopupConfiguration {
             case fill(padding: CGFloat)
         }
 
-        /// Whether a `.top` / `.bottom` popup is anchored to the safe area or to
-        /// the edge of the window.
-        ///
-        /// By default (`false`) the popup's edge sits on the safe-area boundary —
-        /// below the status bar or Dynamic Island, above the home indicator — and
-        /// follows it while the window resizes, rotates or folds. On iOS 26 and
-        /// later the boundary also clears what the plain safe area leaves out:
-        /// the window controls of a windowed iPad scene, and the rounded corners
-        /// of a display that has no top inset.
-        ///
-        /// Set a flag to `true` to anchor that edge to the window instead, so the
-        /// popup's background runs under the bar. Hosted SwiftUI content still
-        /// keeps itself inside the safe area; `UIView` / `UIViewController`
-        /// content has to do so itself. The sheet-style presets do this at the
-        /// bottom, and `defaultToast` at the top.
-        ///
-        /// The flags do not apply to `.center` and `.custom` positions, to a
-        /// `.fill` height, or to a full-screen popup (`isFullScreen`): those are
-        /// laid out against the window.
+        /// `true` anchors that edge to the window; UIKit content must then inset itself.
+        /// Ignored for `.center`, `.custom`, a `.fill` height and full-screen popups.
         public struct SafeArea: Sendable {
             public var overridesTop: Bool = false
             public var overridesBottom: Bool = false
@@ -101,20 +72,13 @@ extension WPPopupConfiguration {
     }
 }
 
-// MARK: - Display Duration
-
 extension WPPopupConfiguration {
 
     public enum DisplayDuration: Sendable {
-        /// Stays until it is dismissed.
         case infinity
-        /// Dismisses itself after this long. An infinite value is the same as
-        /// ``infinity``; zero, a negative value or NaN dismisses the popup as
-        /// soon as it has appeared.
+        /// Zero, a negative value or NaN dismisses the popup as soon as it has appeared.
         case seconds(TimeInterval)
 
-        /// Far longer than any app runs, and far below what the clock can add
-        /// to the current time without overflowing.
         private static let longest: TimeInterval = 365 * 86_400
 
         var nanoseconds: UInt64? {

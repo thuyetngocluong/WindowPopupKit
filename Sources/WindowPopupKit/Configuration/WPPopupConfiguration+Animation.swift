@@ -26,8 +26,6 @@ extension WPPopupConfiguration {
             self.anchorPoint = anchorPoint
         }
 
-        // MARK: Presets
-
         public static let none = Animation(duration: 0)
 
         public static let translation = Animation(
@@ -49,8 +47,6 @@ extension WPPopupConfiguration {
         )
     }
 }
-
-// MARK: - Animation Sub-types
 
 extension WPPopupConfiguration.Animation {
 

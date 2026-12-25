@@ -1,11 +1,3 @@
-//
-//  ContentView.swift
-//  Example
-//
-//  A tour of WindowPopupKit: toasts, loading, await-for-result popups,
-//  sheets, full-screen modals and custom configurations.
-//
-
 import SwiftUI
 import WindowPopupKit
 
@@ -26,14 +18,10 @@ struct ContentView: View {
             }
             .navigationTitle("WindowPopupKit")
             .task {
-                // Lets even the first popup find the window it was triggered from
-                // when several windows of the app are open.
                 WPPopup.shared.startTrackingActiveWindow()
             }
         }
     }
-
-    // MARK: - Toast
 
     private var toastSection: some View {
         Section {
@@ -59,8 +47,6 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Loading
-
     private var loadingSection: some View {
         Section("Loading") {
             row("Blocking spinner (2s)", "arrow.triangle.2.circlepath", .indigo) {
@@ -72,8 +58,6 @@ struct ContentView: View {
             }
         }
     }
-
-    // MARK: - Await for a result
 
     private var awaitSection: some View {
         Section {
@@ -91,16 +75,12 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Sheet & full screen
-
     private var sheetSection: some View {
         Section {
             row("Bottom sheet", "rectangle.portrait.bottomhalf.inset.filled", .teal) {
                 Task { @MainActor in await WPPopup.shared.sheet { DemoSheetView() } }
             }
             row("Scrollable sheet (bottom)", "list.bullet.rectangle", .teal) {
-                // Bottom-anchored, ~70%-tall scrollable sheet — the classic coordination:
-                // the sheet drags down to dismiss only once the list is scrolled to its top.
                 var config = WPPopupConfiguration.defaultSheet
                 config.positionConstraints.height = .ratio(0.7)
                 Task { @MainActor in
@@ -108,9 +88,6 @@ struct ContentView: View {
                 }
             }
             row("Modal", "rectangle.portrait.topthird.inset.filled", .teal) {
-                // `defaultModal` leaves a strip of dimmed background below the safe
-                // area and derives its height from the window, so it keeps fitting
-                // while the window resizes, rotates or folds.
                 Task { @MainActor in
                     await WPPopup.shared.show(configuration: .defaultModal) { ScrollableSheetView(title: "Modal") }
                 }
@@ -124,8 +101,6 @@ struct ContentView: View {
             Text("The scrollable sheet shows drag-to-dismiss coordinating with an inner scroll view — drag the handle to dismiss any time, or drag the list down once it's at the top.")
         }
     }
-
-    // MARK: - Custom configuration
 
     private var customSection: some View {
         Section {
@@ -141,8 +116,6 @@ struct ContentView: View {
                 }
             }
             row("Popup at a screen point", "scope", .pink) {
-                // Anchor a popup at an absolute screen coordinate — its center sits at
-                // the given point — via the `defaultPopup(at:)` preset.
                 let point = CGPoint(x: 110, y: 190)
                 Task { @MainActor in
                     await WPPopup.shared.popup(configuration: .defaultPopup(at: point)) {
@@ -157,13 +130,9 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - UIKit content
-
     private var uikitSection: some View {
         Section {
             row("Dismiss from a UIView", "square.dashed", .orange) {
-                // A plain UIView presented through the same engine; it dismisses
-                // itself by calling `wpPopupDismiss` on the view.
                 WPPopup.shared.showPopup(view: DemoUIKitPopupView(), configuration: .defaultPopup)
             }
         } header: {
@@ -172,8 +141,6 @@ struct ContentView: View {
             Text("A UIView (not SwiftUI) shown through WindowPopupKit, dismissing itself via view.wpPopupDismiss.")
         }
     }
-
-    // MARK: - Multiple windows
 
     @ViewBuilder
     private var windowSection: some View {
@@ -190,8 +157,6 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Row helper
-
     private func row(
         _ title: String,
         _ systemImage: String,
@@ -205,8 +170,6 @@ struct ContentView: View {
         .listRowSeparatorTint(tint.opacity(0.3))
     }
 }
-
-// MARK: - Confirm Delete (returns a value)
 
 private struct ConfirmDeleteView: View {
 
@@ -243,8 +206,6 @@ private struct ConfirmDeleteView: View {
     }
 }
 
-// MARK: - Bottom Sheet
-
 private struct DemoSheetView: View {
 
     @Environment(\.wpPopupDismiss) private var dismiss
@@ -275,8 +236,6 @@ private struct DemoSheetView: View {
     }
 }
 
-// MARK: - Scrollable Sheet
-
 private struct ScrollableSheetView: View {
 
     var title = "Scrollable Sheet"
@@ -285,8 +244,6 @@ private struct ScrollableSheetView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Fixed header — dragging here always moves the sheet (it's outside the
-            // scroll view, so `panStartedInsideScroll` is false).
             VStack(spacing: 10) {
                 Capsule()
                     .fill(.secondary.opacity(0.4))
@@ -307,7 +264,6 @@ private struct ScrollableSheetView: View {
 
             Divider()
 
-            // Inner scroll view — this is what `findScrollView(in:)` locates.
             ScrollView {
                 LazyVStack(spacing: 12) {
                     ForEach(1...30, id: \.self) { index in
@@ -333,8 +289,6 @@ private struct ScrollableSheetView: View {
     }
 }
 
-// MARK: - Full Screen
-
 private struct DemoFullScreenView: View {
 
     @Environment(\.wpPopupDismiss) private var dismiss
@@ -349,7 +303,6 @@ private struct DemoFullScreenView: View {
             .ignoresSafeArea()
 
             VStack {
-                // Close button stays inside the safe area.
                 HStack {
                     Spacer()
                     Button {
@@ -381,8 +334,6 @@ private struct DemoFullScreenView: View {
     }
 }
 
-// MARK: - Custom Card
-
 private struct DemoCardView: View {
 
     @Environment(\.wpPopupDismiss) private var dismiss
@@ -408,8 +359,6 @@ private struct DemoCardView: View {
     }
 }
 
-// MARK: - Popup at a Point
-
 private struct DemoPointView: View {
 
     let point: CGPoint
@@ -431,8 +380,6 @@ private struct DemoPointView: View {
         .onTapGesture { dismiss() }
     }
 }
-
-// MARK: - UIView Content (dismiss from UIKit)
 
 private final class DemoUIKitPopupView: UIView {
 
@@ -478,9 +425,6 @@ private final class DemoUIKitPopupView: UIView {
         NSLayoutConstraint.activate([
             card.topAnchor.constraint(equalTo: topAnchor),
             card.bottomAnchor.constraint(equalTo: bottomAnchor),
-            // The popup's container spans the whole window, so center on the safe
-            // area: a system bar along one side would otherwise push the card off
-            // the middle of the visible region.
             card.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
             card.widthAnchor.constraint(equalToConstant: 260),
             stack.topAnchor.constraint(equalTo: card.topAnchor, constant: 24),
@@ -495,7 +439,6 @@ private final class DemoUIKitPopupView: UIView {
     }
 
     @objc private func dismissTapped() {
-        // Dismiss the popup straight from the UIView.
         wpPopupDismiss?()
     }
 }

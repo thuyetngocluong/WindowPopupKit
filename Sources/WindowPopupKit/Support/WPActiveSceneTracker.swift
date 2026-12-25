@@ -1,33 +1,16 @@
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
-/// Remembers which scene the user was last in.
-///
-/// While one of the app's windows has focus, UIKit says which: its interface
-/// is drawn as active. Once none has — a Mac app that is no longer frontmost —
-/// there is nothing left to ask, and "key window" does not help: every window
-/// of a Mac app can report itself key at once. So the tracker keeps a record
-/// of its own, from two sources:
-///
-/// - the window that last became active (iOS 17 and later), which also covers
-///   focus moved without a touch: the keyboard, a menu, the window switcher;
-/// - the window that last received a touch, watched for with a recognizer that
-///   observes touches and never takes part in gesture recognition.
 @MainActor
 final class WPActiveSceneTracker {
 
     static let shared = WPActiveSceneTracker()
 
-    /// The scene the user was last in: the one whose window most recently took
-    /// focus or received a touch, a pencil stroke or a pointer click. `nil`
-    /// until either happens after `start()`.
     private(set) weak var lastInteractedScene: UIWindowScene?
 
     private var observers: [NSObjectProtocol] = []
     private let watchedWindows = NSHashTable<UIWindow>.weakObjects()
 
-    /// Starts watching every window of every connected scene, and those that
-    /// appear later. Safe to call repeatedly.
     func start() {
         if observers.isEmpty {
             let center = NotificationCenter.default
@@ -46,7 +29,6 @@ final class WPActiveSceneTracker {
         }
     }
 
-    /// Starts watching one window; does nothing for a window already watched.
     func watch(_ window: UIWindow) {
         guard !watchedWindows.contains(window) else { return }
         watchedWindows.add(window)
@@ -68,7 +50,7 @@ final class WPActiveSceneTracker {
         window.registerForTraitChanges([UITraitActiveAppearance.self]) { [weak self] (window: UIWindow, _: UITraitCollection) in
             self?.noteFocus(of: window)
         }
-        // A window that already has focus will not report a change.
+        // A window that already has focus reports no change.
         noteFocus(of: window)
     }
 
@@ -79,9 +61,6 @@ final class WPActiveSceneTracker {
     }
 }
 
-/// Reports that a touch began in its window, then fails at once: it never
-/// recognizes, never cancels or delays a touch, and neither blocks nor is
-/// blocked by any other recognizer.
 private final class WPInteractionObserver: UIGestureRecognizer, UIGestureRecognizerDelegate {
 
     var onInteraction: ((UIWindow?) -> Void)?

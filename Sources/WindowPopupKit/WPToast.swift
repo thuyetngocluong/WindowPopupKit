@@ -1,8 +1,6 @@
 import SwiftUI
 import os
 
-// MARK: - WPToastIdentifier
-
 public struct WPToastIdentifier: Hashable, Sendable, ExpressibleByStringLiteral {
 
     public let rawValue: String
@@ -21,8 +19,6 @@ public struct WPToastIdentifier: Hashable, Sendable, ExpressibleByStringLiteral 
     public static let info = WPToastIdentifier("info")
     public static let network = WPToastIdentifier("network")
 }
-
-// MARK: - WPToast
 
 public final class WPToast: Sendable {
 
@@ -51,8 +47,6 @@ public final class WPToast: Sendable {
 
     private init() {}
 
-    // MARK: - Register
-
     public static func register<V: View>(
         for identifier: WPToastIdentifier,
         _ factory: @escaping @Sendable @MainActor (String) -> V
@@ -63,8 +57,6 @@ public final class WPToast: Sendable {
             }
         }
     }
-
-    // MARK: - Show
 
     public static func show(
         _ identifier: WPToastIdentifier,
@@ -108,8 +100,6 @@ public final class WPToast: Sendable {
         }
     }
 
-    // MARK: - Dismiss
-
     public static func dismissAll() {
         let all = state.withLock { state in
             let actions = state.activeActions
@@ -127,8 +117,6 @@ public final class WPToast: Sendable {
         state.withLock { $0.activeActions.append(action) }
     }
 }
-
-// MARK: - Default Toast View
 
 private struct WPDefaultToastView: View {
 
