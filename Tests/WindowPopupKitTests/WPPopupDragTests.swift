@@ -70,11 +70,15 @@ final class WPPopupDragTests: XCTestCase {
     private func presentSheet(
         scrolledTo offset: CGFloat,
         scroll: WPPopupConfiguration.Scroll = .enabled,
+        floating: Bool = false,
+        position: WPPopupConfiguration.Position = .bottom,
         onDismiss: @escaping () -> Void = {}
     ) -> Sheet {
         var configuration = WPPopupConfiguration.defaultSheet
         configuration.positionConstraints.height = .constant(400)
         configuration.scroll = scroll
+        configuration.position = position
+        if floating { configuration.positionConstraints.verticalOffset = 20 }
         configuration.lifecycleEvents.willDisappear = onDismiss
 
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
@@ -127,10 +131,19 @@ final class WPPopupDragTests: XCTestCase {
         send(sheet, .began, travelled: Self.recognitionDistance)
     }
 
-    /// Puts a finger down at `start` and moves it `distance` points down.
+    /// Puts a finger down at `start` and, once the pan is recognized, moves it
+    /// `distance` points further down, or up when negative.
     private func drag(_ sheet: Sheet, from start: CGPoint, by distance: CGFloat) {
-        beginDrag(sheet, at: start)
-        send(sheet, .changed, travelled: distance)
+        let recognized = distance < 0 ? -Self.recognitionDistance : Self.recognitionDistance
+        sheet.pan.putFingerDown(at: start)
+        send(sheet, .began, travelled: recognized)
+        send(sheet, .changed, travelled: recognized)
+        send(sheet, .changed, travelled: recognized + distance)
+    }
+
+    /// The popup's edges in the window, with its transform applied.
+    private func edges(_ sheet: Sheet) -> (top: CGFloat, bottom: CGFloat) {
+        (sheet.popup.frame.minY, sheet.popup.frame.maxY)
     }
 
     // MARK: - Where the drag starts
@@ -162,12 +175,13 @@ final class WPPopupDragTests: XCTestCase {
         sheet.list.contentOffset.y = -30
         send(sheet, .changed, travelled: 120)
 
-        XCTAssertEqual(sheet.popup.transform.ty, 120, accuracy: 0.5)
+        XCTAssertEqual(sheet.popup.transform.ty, 0, accuracy: 0.5, "the sheet starts from rest, whatever the finger travelled before")
         XCTAssertEqual(sheet.list.contentOffset.y, 0, accuracy: 0.5, "the list must not move while the sheet is being dragged")
 
         sheet.list.contentOffset.y = -18
         send(sheet, .changed, travelled: 160)
 
+        XCTAssertEqual(sheet.popup.transform.ty, 40, accuracy: 0.5)
         XCTAssertEqual(sheet.list.contentOffset.y, 0, accuracy: 0.5, "the list must stay put for the rest of the drag")
     }
 
@@ -194,6 +208,153 @@ final class WPPopupDragTests: XCTestCase {
         XCTAssertEqual(sheet.popup.transform.ty, 0, accuracy: 0.5, "the list has not reached its top yet")
     }
 
+    func testSheetDoesNotJumpWhenItTakesTheDragOverFromAScrolledList() {
+        let sheet = presentSheet(scrolledTo: 300)
+
+        beginDrag(sheet, at: Sheet.onList)
+        for travelled in stride(from: 50, through: 300, by: 50) as StrideThrough<CGFloat> {
+            sheet.list.contentOffset.y = 300 - travelled + 1
+            send(sheet, .changed, travelled: travelled)
+            XCTAssertEqual(sheet.popup.transform.ty, 0, accuracy: 0.5, "the list has not reached its top yet")
+        }
+
+        sheet.list.contentOffset.y = -4
+        send(sheet, .changed, travelled: 305)
+        XCTAssertEqual(sheet.popup.transform.ty, 0, accuracy: 0.5, "the 300 points that scrolled the list must not move the sheet")
+
+        send(sheet, .changed, travelled: 315)
+        XCTAssertEqual(sheet.popup.transform.ty, 10, accuracy: 0.5)
+    }
+
+    // MARK: - Away from the dismiss direction
+
+    func testUpwardDragOnTheHeaderKeepsTheBottomEdgeOnTheWindow() {
+        let sheet = presentSheet(scrolledTo: 0)
+        let atRest = edges(sheet)
+        XCTAssertEqual(atRest.bottom, 800, accuracy: 0.5)
+
+        drag(sheet, from: Sheet.onHeader, by: -150)
+
+        XCTAssertEqual(edges(sheet).bottom, 800, accuracy: 0.5, "nothing behind the sheet may show under it")
+        XCTAssertLessThan(edges(sheet).top, atRest.top - 20, "the sheet still gives way to the drag")
+        XCTAssertGreaterThan(edges(sheet).top, atRest.top - 150, "but less than the finger moves")
+    }
+
+    func testUpwardDragOnAFloatingPopupMovesItWithoutStretching() {
+        let sheet = presentSheet(scrolledTo: 0, floating: true)
+        let atRest = edges(sheet)
+        XCTAssertLessThan(atRest.bottom, 799)
+
+        drag(sheet, from: Sheet.onHeader, by: -150)
+
+        XCTAssertEqual(sheet.popup.frame.height, 400, accuracy: 0.5)
+        XCTAssertLessThan(edges(sheet).bottom, atRest.bottom - 20)
+    }
+
+    func testUpwardDragOnAListAtItsTopScrollsTheListOnly() {
+        let sheet = presentSheet(scrolledTo: 0)
+
+        beginDrag(sheet, at: Sheet.onList)
+        for travelled in [-10, -40, -80] as [CGFloat] {
+            send(sheet, .changed, travelled: travelled)
+            XCTAssertEqual(sheet.popup.transform, .identity)
+        }
+
+        sheet.list.contentOffset.y = 70
+        send(sheet, .changed, travelled: -90)
+        XCTAssertEqual(sheet.list.contentOffset.y, 70, accuracy: 0.5, "the sheet must leave the list alone")
+        XCTAssertEqual(sheet.popup.transform, .identity)
+    }
+
+    func testHeaderDragThatTurnsAroundCrossesTheRestingPlaceSmoothly() {
+        let sheet = presentSheet(scrolledTo: 0)
+
+        drag(sheet, from: Sheet.onHeader, by: 30)
+        XCTAssertEqual(sheet.popup.transform.ty, 30, accuracy: 0.5)
+
+        send(sheet, .changed, travelled: Self.recognitionDistance - 2)
+        XCTAssertEqual(edges(sheet).bottom, 800, accuracy: 0.5)
+        XCTAssertEqual(edges(sheet).top, 400, accuracy: 3)
+    }
+
+    func testHeaderDragThatTurnsAroundAtTheRestingPlaceStillStretchesTheSheet() {
+        // The callback on which the sheet takes a drag over leaves it at rest,
+        // and a slow drag back can land exactly there.
+        for before in [[], [40, 0]] as [[CGFloat]] {
+            let sheet = presentSheet(scrolledTo: 0)
+
+            drag(sheet, from: Sheet.onHeader, by: 0)
+            for distance in before { send(sheet, .changed, travelled: Self.recognitionDistance + distance) }
+            for distance in [-3, -40, -150] as [CGFloat] {
+                send(sheet, .changed, travelled: Self.recognitionDistance + distance)
+            }
+            XCTAssertLessThan(edges(sheet).top, 380, "the sheet is stuck at rest")
+            XCTAssertEqual(edges(sheet).bottom, 800, accuracy: 0.5)
+
+            send(sheet, .changed, travelled: Self.recognitionDistance)
+            XCTAssertEqual(edges(sheet).top, 400, accuracy: 0.5, "the finger is back where the drag began")
+        }
+    }
+
+    func testListDragThatTurnsAroundGoesBackToTheList() {
+        let sheet = presentSheet(scrolledTo: 0)
+
+        beginDrag(sheet, at: Sheet.onList)
+        send(sheet, .changed, travelled: 20)
+        send(sheet, .changed, travelled: 60)
+        XCTAssertEqual(sheet.popup.transform.ty, 40, accuracy: 0.5)
+
+        send(sheet, .changed, travelled: 0)
+        send(sheet, .changed, travelled: -10)
+        sheet.list.contentOffset.y = 30
+        send(sheet, .changed, travelled: -40)
+
+        XCTAssertEqual(sheet.popup.transform, .identity)
+        XCTAssertEqual(sheet.list.contentOffset.y, 30, accuracy: 0.5)
+    }
+
+    func testDimmingIsFullOnceTheDragHasTurnedAround() throws {
+        let sheet = presentSheet(scrolledTo: 0)
+        let root = try XCTUnwrap(windows.last?.rootViewController as? WPPopupRootViewController)
+
+        drag(sheet, from: Sheet.onHeader, by: 100)
+        XCTAssertLessThan(root.backgroundView.alpha, 0.9)
+
+        send(sheet, .changed, travelled: 0)
+        XCTAssertEqual(root.backgroundView.alpha, 1, accuracy: 0.01)
+    }
+
+    // MARK: - Other positions
+
+    func testACenteredPopupDoesNotJumpOrCloseWhenItsListReachesTheTop() {
+        var dismissed = false
+        let sheet = presentSheet(scrolledTo: 300, position: .center) { dismissed = true }
+
+        beginDrag(sheet, at: Sheet.onList)
+        sheet.list.contentOffset.y = 100
+        send(sheet, .changed, travelled: 200)
+        sheet.list.contentOffset.y = -4
+        send(sheet, .changed, travelled: 305)
+        XCTAssertEqual(sheet.popup.transform.ty, 0, accuracy: 0.5)
+
+        send(sheet, .changed, travelled: 325)
+        XCTAssertGreaterThan(sheet.popup.transform.ty, 5, "the popup follows from there")
+        XCTAssertLessThan(sheet.popup.transform.ty, 20)
+        send(sheet, .ended, travelled: 325)
+
+        XCTAssertFalse(dismissed)
+    }
+
+    func testATopPopupPulledDownMovesWithoutStretching() {
+        let sheet = presentSheet(scrolledTo: 0, position: .top)
+        let atRest = edges(sheet)
+
+        drag(sheet, from: Sheet.onHeader, by: 100)
+
+        XCTAssertGreaterThan(edges(sheet).top, atRest.top + 20)
+        XCTAssertEqual(sheet.popup.frame.height, 400, accuracy: 0.5)
+    }
+
     // MARK: - Letting go
 
     func testHeaderDragPastTheThresholdDismissesAScrolledSheet() {
@@ -201,8 +362,8 @@ final class WPPopupDragTests: XCTestCase {
         let sheet = presentSheet(scrolledTo: 150) { dismissed = true }
 
         drag(sheet, from: Sheet.onHeader, by: 120)
-        send(sheet, .changed, travelled: 400)   // 280 since the sheet took the drag: past half of 400
-        send(sheet, .ended, travelled: 400)
+        send(sheet, .changed, travelled: 290)   // 280 since the sheet took the drag: past half of 400
+        send(sheet, .ended, travelled: 290)
 
         XCTAssertTrue(dismissed)
     }
@@ -212,9 +373,9 @@ final class WPPopupDragTests: XCTestCase {
         let sheet = presentSheet(scrolledTo: 150) { dismissed = true }
 
         drag(sheet, from: Sheet.onHeader, by: 120)
-        send(sheet, .changed, travelled: 250)   // 130 since the sheet took the drag: short of half
+        send(sheet, .changed, travelled: 140)   // 130 since the sheet took the drag: short of half
         XCTAssertEqual(sheet.popup.transform.ty, 130, accuracy: 0.5)
-        send(sheet, .ended, travelled: 250)
+        send(sheet, .ended, travelled: 140)
 
         XCTAssertFalse(dismissed)
     }

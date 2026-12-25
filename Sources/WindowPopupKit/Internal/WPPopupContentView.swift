@@ -456,30 +456,41 @@ class WPPopupContentView: UIView {
 
     // MARK: - Pan Phases
 
-    /// Phase 1: Non-dismiss direction (e.g. scroll up on bottom sheet) — sheet rubber-bands when inner scroll is at its top
+    /// Phase 1: Non-dismiss direction (e.g. drag up on bottom sheet) — sheet rubber-bands, unless the drag belongs to the inner scroll
     /// Phase 2: Dismiss direction (e.g. scroll down on bottom sheet) → evaluate sheet drag vs inner scroll
     private func handlePanChanged(gesture: UIPanGestureRecognizer, translation: CGPoint) {
+        var translation = translation
         let isDismissDir = isDismissDirection(translation.y)
 
         // Phase 1: Non-dismiss direction
         if !isDismissDir {
-            if isDraggingSheet && transform.ty == 0 {
+            // Back at rest with the finger moving up: a drag that started on the
+            // scroll view goes back to it. Any other drag stays with the sheet,
+            // and its translation already counts from the resting place.
+            if isDraggingSheet && panStartedInsideScroll && transform.ty == 0 && translation.y <= 0 {
                 isDraggingSheet = false
                 gesture.setTranslation(.zero, in: superview)
+                translation = gesture.translation(in: superview)
             }
             // Sheet rubber-bands when:
-            //   • inner scroll is at its top edge, OR
-            //   • the pan started outside the scroll view (e.g. on a header/handle).
-            // Otherwise the inner scroll absorbs the gesture normally.
+            //   • the pan started outside the scroll view (e.g. on a header/handle), OR
+            //   • inner scroll is at its top edge and the finger pulls down.
+            // Otherwise the inner scroll absorbs the gesture normally: a finger
+            // moving up on a list scrolls it, also when the list is at its top.
             let scrollAtTop = (trackedScrollView?.contentOffset.y ?? 0) <= 0
-            let allowSheetOverdrag = scrollAtTop || !panStartedInsideScroll
+            let allowSheetOverdrag = !panStartedInsideScroll || (scrollAtTop && translation.y > 0)
             if !allowSheetOverdrag {
                 if !isDraggingSheet { return }
             } else {
+                if panStartedInsideScroll && !isDraggingSheet {
+                    // Start from rest, not from what scrolled the list so far.
+                    gesture.setTranslation(.zero, in: superview)
+                    translation = gesture.translation(in: superview)
+                }
                 isDraggingSheet = true
                 if scrollAtTop { trackedScrollView?.contentOffset.y = 0 }
-                let y = rubberBandOffset(translation.y, dimension: max(bounds.height, 1))
-                transform = CGAffineTransform(translationX: 0, y: y)
+                updateBackgroundAlpha(for: translation.y)
+                transform = overdragTransform(for: translation.y)
                 return
             }
         }
@@ -487,6 +498,9 @@ class WPPopupContentView: UIView {
         // Phase 2: Dismiss direction → decide sheet drag vs inner scroll
         if !isDraggingSheet {
             guard shouldBeginSheetDrag(gesture: gesture) else { return }
+            // The sheet starts from rest: what the finger travelled before this
+            // moved the list, or was needed to recognize the pan.
+            translation = gesture.translation(in: superview)
         }
 
         // Hold the list still while a drag that began on it moves the sheet.
@@ -497,6 +511,33 @@ class WPPopupContentView: UIView {
         let y = isDismissDir ? translation.y : 0
         transform = CGAffineTransform(translationX: 0, y: y)
         updateBackgroundAlpha(for: y)
+    }
+
+    /// Where the popup goes when it is dragged away from its dismiss direction.
+    ///
+    /// A popup that rests on the bottom of the window stretches, so its bottom
+    /// edge stays there: moved as a whole, it would let the screen behind it
+    /// show underneath. One that floats has no edge to keep and moves.
+    private func overdragTransform(for translation: CGFloat) -> CGAffineTransform {
+        let height = max(bounds.height, 1)
+        let offset = rubberBandOffset(translation, dimension: height)
+        guard offset < 0, restsOnWindowBottom else {
+            return CGAffineTransform(translationX: 0, y: offset)
+        }
+        return Self.verticalStretch(by: -offset, height: height)
+    }
+
+    /// `center` and `bounds` do not change with the transform, so this holds in
+    /// the middle of a drag too.
+    private var restsOnWindowBottom: Bool {
+        guard case .bottom = configuration.position, let superview else { return false }
+        return center.y + bounds.height / 2 >= superview.bounds.maxY - 0.5
+    }
+
+    /// Makes a view `amount` points taller, upward, with its bottom edge fixed.
+    private static func verticalStretch(by amount: CGFloat, height: CGFloat) -> CGAffineTransform {
+        CGAffineTransform(translationX: 0, y: -amount / 2)
+            .scaledBy(x: 1, y: (height + amount) / height)
     }
 
     private func rubberBandOffset(_ offset: CGFloat, dimension: CGFloat, coeff: CGFloat = 0.55) -> CGFloat {

@@ -16,6 +16,12 @@ public final class WPPopupDismissAction: Sendable {
         return returnValue.withLock({ $0 })
     }
 
+    /// Whether a popup was shown for this action.
+    ///
+    /// `false` when nothing was shown because the app had no window scene to
+    /// show it in: before the first scene connects, or while the system runs the
+    /// app in the background without an interface. It stays `true` once the
+    /// popup has been dismissed, so it does not tell whether one is on screen.
     public var canDismiss: Bool {
         performDismiss.withLock({ $0 }) != nil
     }

@@ -14,6 +14,23 @@ final class WPPopupConfigurationTests: XCTestCase {
         XCTAssertEqual(WPPopupConfiguration.DisplayDuration.seconds(0.5).nanoseconds, 500_000_000)
     }
 
+    func testInfiniteSecondsNeverDismiss() {
+        XCTAssertNil(WPPopupConfiguration.DisplayDuration.seconds(.infinity).nanoseconds)
+    }
+
+    func testSecondsThatCannotBeWaitedForDismissAtOnce() {
+        for value in [0, -1, -.infinity, .nan] as [TimeInterval] {
+            XCTAssertEqual(WPPopupConfiguration.DisplayDuration.seconds(value).nanoseconds, 0, "\(value)")
+        }
+    }
+
+    func testHugeSecondsAreCappedInsteadOfTrapping() throws {
+        for value in [1e12, .greatestFiniteMagnitude] as [TimeInterval] {
+            let nanoseconds = try XCTUnwrap(WPPopupConfiguration.DisplayDuration.seconds(value).nanoseconds)
+            XCTAssertEqual(nanoseconds, 365 * 86_400 * 1_000_000_000, "\(value)")
+        }
+    }
+
     // MARK: - PositionConstraints.isFullScreen
 
     func testIsFullScreenTrueForFillZeroAndRatioOne() {

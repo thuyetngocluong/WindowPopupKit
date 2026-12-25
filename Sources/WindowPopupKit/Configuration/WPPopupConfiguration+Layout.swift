@@ -106,15 +106,25 @@ extension WPPopupConfiguration {
 extension WPPopupConfiguration {
 
     public enum DisplayDuration: Sendable {
+        /// Stays until it is dismissed.
         case infinity
+        /// Dismisses itself after this long. An infinite value is the same as
+        /// ``infinity``; zero, a negative value or NaN dismisses the popup as
+        /// soon as it has appeared.
         case seconds(TimeInterval)
+
+        /// Far longer than any app runs, and far below what the clock can add
+        /// to the current time without overflowing.
+        private static let longest: TimeInterval = 365 * 86_400
 
         var nanoseconds: UInt64? {
             switch self {
-            case .infinity:
+            case .infinity, .seconds(.infinity):
                 return nil
             case .seconds(let value):
-                return UInt64(value * 1_000_000_000)
+                // Converting a negative, NaN or oversized Double traps.
+                guard value > 0 else { return 0 }
+                return UInt64(min(value, Self.longest) * 1_000_000_000)
             }
         }
     }

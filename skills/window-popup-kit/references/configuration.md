@@ -51,7 +51,7 @@ config.positionConstraints.maxWidth = .constant(480)     // a cap: never wider t
 config.positionConstraints.height = .intrinsic
 config.positionConstraints.maxHeight = .ratio(0.8)       // a cap: never taller than 80% of the window
 config.positionConstraints.verticalOffset = 8            // away from the anchored edge; shifts a centered popup down
-config.displayDuration = .seconds(3)                     // or .infinity
+config.displayDuration = .seconds(3)                     // or .infinity; up to 1.1.1 a negative, NaN or infinite number of seconds crashes
 ```
 
 - **`position`**: `.top` and `.bottom` anchor that edge to the safe area;
@@ -115,7 +115,9 @@ and either way for `.center` and `.custom`.
   drag is coordinated with it. A drag that starts on the scroll view scrolls it
   first and moves the popup only while the scroll view is at its top. A drag
   that starts anywhere else, on a header or a grab handle, always moves the
-  popup. Dragging against the dismiss direction pulls the popup with resistance.
+  popup. Dragging against the dismiss direction pulls the popup with resistance;
+  one that rests on the bottom of the window stretches, so its bottom edge
+  stays there (up to 1.1.1 it was lifted off the edge).
   **Releases up to 1.1.0** treat every drag like one on the scroll view: a
   header drag does nothing until the list is back at its top. There, give the
   content a close control rather than relying on the handle.
