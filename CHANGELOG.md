@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-25
+
+### Fixed
+
+- `displayDuration = .seconds(_:)` no longer crashes on a value that cannot be
+  waited for. An infinite value now means the same as `.infinity`; a negative
+  value or NaN dismisses the popup as soon as it has appeared, as zero does; a
+  value above a year is cut to a year.
+- Dragging a sheet up no longer lifts it off the bottom of the window with the
+  screen behind it showing underneath. A popup that rests on the bottom edge now
+  stretches and keeps that edge; one that floats still moves, as before.
+- In a bottom sheet, a finger that moves up on a list at its top scrolls the
+  list. It pulled the sheet up instead and held the list where it was.
+- A popup no longer jumps when it takes over a drag, most visibly by the whole
+  distance a list had just been scrolled in the same drag. A centered popup could
+  even be dismissed by it.
+- The dimming is back to full strength when a drag turns around past the
+  popup's resting place.
+
 ## [1.1.1] - 2026-11-27
 
 ### Fixed
@@ -115,7 +134,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   entrance/exit animations, haptics, and lifecycle hooks.
 - Zero third-party dependencies (pure UIKit + SwiftUI).
 
-[Unreleased]: https://github.com/thuyetngocluong/WindowPopupKit/compare/1.1.1...HEAD
+[Unreleased]: https://github.com/thuyetngocluong/WindowPopupKit/compare/1.1.2...HEAD
+[1.1.2]: https://github.com/thuyetngocluong/WindowPopupKit/compare/1.1.1...1.1.2
 [1.1.1]: https://github.com/thuyetngocluong/WindowPopupKit/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/thuyetngocluong/WindowPopupKit/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/thuyetngocluong/WindowPopupKit/releases/tag/1.0.0

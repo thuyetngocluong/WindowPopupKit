@@ -71,7 +71,7 @@ if choice as? String == "confirm" { delete() }
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thuyetngocluong/WindowPopupKit.git", from: "1.1.1")
+    .package(url: "https://github.com/thuyetngocluong/WindowPopupKit.git", from: "1.1.2")
 ]
 ```
 

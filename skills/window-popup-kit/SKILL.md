@@ -46,7 +46,7 @@ add it rather than writing code that cannot compile:
 ```swift
 // Package.swift
 dependencies: [
-    .package(url: "https://github.com/thuyetngocluong/WindowPopupKit.git", from: "1.1.1")
+    .package(url: "https://github.com/thuyetngocluong/WindowPopupKit.git", from: "1.1.2")
 ],
 targets: [
     .target(name: "App", dependencies: ["WindowPopupKit"])
@@ -62,7 +62,7 @@ Requirements: iOS / iPadOS 16, Mac Catalyst 16. The package is UIKit code, so
 destination.
 
 **Which version the project resolved matters.** This skill describes release
-1.1.1 and later. A project that added the package earlier may still be pinned to
+1.1.2 and later. A project that added the package earlier may still be pinned to
 an older one in `Package.resolved`; check there. On 1.0.0 (no
 `startTrackingActiveWindow` in the package checkout):
 
@@ -80,9 +80,13 @@ On 1.1.0 two behaviours differ, and `references/configuration.md` marks both:
 instead of winning over it, and a drag on a sheet's header does nothing while
 its list is scrolled.
 
+On 1.1.1 and older, `displayDuration = .seconds(_:)` crashes on a negative, NaN
+or infinite value (use `.infinity` for a popup that stays), and dragging a sheet
+up lifts it off the bottom of the window.
+
 When the task needs any of that and the project is on an older release, say so
 and let the user update: a `from: "1.0.0"` or `from: "1.1.0"` requirement
-already allows 1.1.1, so updating the package (in Xcode: File, Packages, Update
+already allows 1.1.2, so updating the package (in Xcode: File, Packages, Update
 to Latest Package Versions) is enough. Do not change their version pin or
 `Package.resolved` on your own.
 
